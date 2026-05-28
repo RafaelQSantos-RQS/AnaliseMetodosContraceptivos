@@ -1,3 +1,5 @@
+import os
+import joblib
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
@@ -9,9 +11,12 @@ from sklearn.neural_network import MLPClassifier
 from sklearn.cluster import KMeans
 from sklearn.metrics import (accuracy_score, precision_score, recall_score,
                              f1_score, confusion_matrix, ConfusionMatrixDisplay,
-                             classification_report, silhouette_score, davies_bouldin_score)
+                             classification_report, silhouette_score,
+                             davies_bouldin_score, calinski_harabasz_score)
 import warnings
 warnings.filterwarnings('ignore')
+
+os.makedirs('output/', exist_ok=True)
 
 # ============================================================
 # 1. CARREGAR DADOS CRUS (cmc.data)
@@ -31,6 +36,28 @@ print(f'Shape: {df.shape}')
 print(f'\nPrimeiras 5 linhas:\n{df.head()}')
 print(f'\nTipos:\n{df.dtypes}')
 print(f'\nValores faltantes:\n{df.isnull().sum()}')
+
+# ============================================================
+# 1.5 ANALISE EXPLORATORIA (EDA)
+# ============================================================
+print('\n' + '='*60)
+print('ANALISE EXPLORATORIA DOS DADOS')
+print('='*60)
+
+print(f'\n--- Distribuicao da Classe Alvo ---')
+class_dist = df['metodo_contraceptivo'].value_counts().sort_index()
+class_names = {1: 'Nenhum', 2: 'Longo prazo', 3: 'Curto prazo'}
+for k, v in class_dist.items():
+    print(f'  {k} ({class_names[k]}): {v} amostras ({v/len(df)*100:.1f}%)')
+
+print(f'\n--- Estatisticas das Features Numericas ---')
+print(df[['idade_esposa', 'num_filhos']].describe().to_string())
+
+print(f'\n--- Correlacao com a Classe Alvo ---')
+# Correlacao de cada feature numerica com o target
+for col in ['idade_esposa', 'num_filhos']:
+    corr = df[col].corr(df['metodo_contraceptivo'])
+    print(f'  {col}: {corr:.4f}')
 
 cat_cols = ['educacao_esposa', 'educacao_marido', 'religiao',
             'trabalhando', 'ocupacao_marido', 'nivel_vida', 'exposicao_midia']
@@ -55,13 +82,14 @@ print('\n' + '='*60)
 print('KNN - K NEAREST NEIGHBORS')
 print('='*60)
 
-# Escalar apenas colunas numericas (primeiras 2: idade_esposa, num_filhos)
-num_idx = [0, 1]
+# Escalar apenas colunas numericas (identificadas por nome, nao por indice fixo)
+num_feature_names = ['idade_esposa', 'num_filhos']
+num_idx_knn = [i for i, col in enumerate(feature_cols) if col in num_feature_names]
 scaler_knn = StandardScaler()
 X_train_knn = X_train.copy()
-X_train_knn[:, num_idx] = scaler_knn.fit_transform(X_train[:, num_idx])
+X_train_knn[:, num_idx_knn] = scaler_knn.fit_transform(X_train[:, num_idx_knn])
 X_test_knn = X_test.copy()
-X_test_knn[:, num_idx] = scaler_knn.transform(X_test[:, num_idx])
+X_test_knn[:, num_idx_knn] = scaler_knn.transform(X_test[:, num_idx_knn])
 
 knn_params = {
     'n_neighbors': [3, 5, 7, 9, 11, 15, 21, 31, 41],
@@ -82,7 +110,9 @@ knn_prec = precision_score(y_test, knn_pred, average='weighted')
 knn_rec = recall_score(y_test, knn_pred, average='weighted')
 knn_f1 = f1_score(y_test, knn_pred, average='weighted')
 
+knn_cv = knn_grid.best_score_
 print(f'Melhores hiperparametros: {knn_grid.best_params_}')
+print(f'CV Score (media): {knn_cv:.4f}  |  Teste: {knn_acc:.4f}  (diferenca: {knn_acc - knn_cv:+.4f})')
 print(f'Acurácia: {knn_acc:.4f}')
 print(f'Precisão (weighted): {knn_prec:.4f}')
 print(f'Recall (weighted): {knn_rec:.4f}')
@@ -117,12 +147,22 @@ dt_prec = precision_score(y_test, dt_pred, average='weighted')
 dt_rec = recall_score(y_test, dt_pred, average='weighted')
 dt_f1 = f1_score(y_test, dt_pred, average='weighted')
 
+dt_cv = dt_grid.best_score_
 print(f'Melhores hiperparametros: {dt_grid.best_params_}')
+print(f'CV Score (media): {dt_cv:.4f}  |  Teste: {dt_acc:.4f}  (diferenca: {dt_acc - dt_cv:+.4f})')
 print(f'Acurácia: {dt_acc:.4f}')
 print(f'Precisão (weighted): {dt_prec:.4f}')
 print(f'Recall (weighted): {dt_rec:.4f}')
 print(f'F1-score (weighted): {dt_f1:.4f}')
 print(f'\nClassification Report:\n{classification_report(y_test, dt_pred)}')
+
+print('\n--- Feature Importance (Arvore de Decisao) ---')
+dt_importances = sorted(zip(feature_cols, dt_best.feature_importances_),
+                        key=lambda x: x[1], reverse=True)
+for feat, imp in dt_importances[:10]:
+    print(f'  {feat}: {imp:.4f}')
+if len(dt_importances) > 10:
+    print(f'  ... +{len(dt_importances) - 10} features com menor importancia')
 
 # ============================================================
 # 4. SUPERVISIONADO - REDE NEURAL ARTIFICIAL (MLP)
@@ -156,7 +196,9 @@ mlp_prec = precision_score(y_test, mlp_pred, average='weighted')
 mlp_rec = recall_score(y_test, mlp_pred, average='weighted')
 mlp_f1 = f1_score(y_test, mlp_pred, average='weighted')
 
+mlp_cv = mlp_grid.best_score_
 print(f'Melhores hiperparametros: {mlp_grid.best_params_}')
+print(f'CV Score (media): {mlp_cv:.4f}  |  Teste: {mlp_acc:.4f}  (diferenca: {mlp_acc - mlp_cv:+.4f})')
 print(f'Acurácia: {mlp_acc:.4f}')
 print(f'Precisão (weighted): {mlp_prec:.4f}')
 print(f'Recall (weighted): {mlp_rec:.4f}')
@@ -187,21 +229,49 @@ km_final = KMeans(n_clusters=best_k, random_state=42, n_init=10)
 km_labels = km_final.fit_predict(X_kmeans)
 km_sil = silhouette_score(X_kmeans, km_labels)
 km_db = davies_bouldin_score(X_kmeans, km_labels)
+km_ch = calinski_harabasz_score(X_kmeans, km_labels)
 
 print(f'Melhor K (silhouette): {best_k}')
 print(f'Silhouette Score: {km_sil:.4f}')
 print(f'Davies-Bouldin Index: {km_db:.4f}')
+print(f'Calinski-Harabasz Index: {km_ch:.4f}')
 print(f'\nDistribuicao dos clusters:')
 for i in range(best_k):
-    print(f'  Cluster {i}: {np.sum(km_labels == i)} amostras')
+    print(f'  Cluster {i}: {np.sum(km_labels == i)} amostras ({np.sum(km_labels == i)/len(km_labels)*100:.1f}%)')
 
 print(f'\nCruzamento clusters x classes reais:')
 cross = pd.crosstab(pd.Series(km_labels, name='Cluster'),
                     pd.Series(y, name='Classe Real'))
 print(cross)
 
+print('\n--- Perfil medio dos clusters ---')
+df_clusters = df.copy()
+df_clusters['cluster'] = km_labels
+cluster_profile = df_clusters.groupby('cluster')[['idade_esposa', 'num_filhos']].mean()
+print(cluster_profile.to_string())
+print()
+for i in range(best_k):
+    members = df_clusters[df_clusters['cluster'] == i]
+    top_class = members['metodo_contraceptivo'].value_counts().index[0]
+    top_class_name = class_names[top_class]
+    pct = members['metodo_contraceptivo'].value_counts().iloc[0] / len(members) * 100
+    print(f'  Cluster {i}: maioria {top_class_name} ({pct:.0f}%), '
+          f'idade media {cluster_profile.loc[i, "idade_esposa"]:.1f} anos, '
+          f'{cluster_profile.loc[i, "num_filhos"]:.1f} filhos')
+
 # ============================================================
-# 6. VISUALIZACOES - COMPARACAO
+# 6. PERSISTIR MODELOS TREINADOS
+# ============================================================
+print('\n' + '='*60)
+print('SALVANDO MODELOS...')
+print('='*60)
+joblib.dump(knn_best, 'output/modelo_knn.pkl')
+joblib.dump(dt_best, 'output/modelo_dt.pkl')
+joblib.dump(mlp_best, 'output/modelo_mlp.pkl')
+print('Modelos salvos em output/ (formato .pkl)')
+
+# ============================================================
+# 7. VISUALIZACOES - COMPARACAO
 # ============================================================
 print('\n' + '='*60)
 print('GERANDO GRAFICOS...')
@@ -339,17 +409,17 @@ print('  - output/matrizes_confusao.png')
 print('  - output/arvore_decisao.png')
 
 # ============================================================
-# 7. RESUMO FINAL
+# 8. RESUMO FINAL
 # ============================================================
 print('\n' + '='*60)
 print('RESUMO FINAL')
 print('='*60)
-print(f'\n{"Modelo":<20} {"Acurácia":<10} {"Precisão":<10} {"Recall":<10} {"F1":<10}')
-print('-'*60)
-print(f'{"KNN":<20} {knn_acc:<10.4f} {knn_prec:<10.4f} {knn_rec:<10.4f} {knn_f1:<10.4f}')
-print(f'{"Arvore Decisao":<20} {dt_acc:<10.4f} {dt_prec:<10.4f} {dt_rec:<10.4f} {dt_f1:<10.4f}')
-print(f'{"Rede Neural":<20} {mlp_acc:<10.4f} {mlp_prec:<10.4f} {mlp_rec:<10.4f} {mlp_f1:<10.4f}')
-print('-'*60)
+print(f'\n{"Modelo":<20} {"CV Médio":<10} {"Acurácia":<10} {"Precisão":<10} {"Recall":<10} {"F1":<10}')
+print('-'*70)
+print(f'{"KNN":<20} {knn_cv:<10.4f} {knn_acc:<10.4f} {knn_prec:<10.4f} {knn_rec:<10.4f} {knn_f1:<10.4f}')
+print(f'{"Arvore Decisao":<20} {dt_cv:<10.4f} {dt_acc:<10.4f} {dt_prec:<10.4f} {dt_rec:<10.4f} {dt_f1:<10.4f}')
+print(f'{"Rede Neural":<20} {mlp_cv:<10.4f} {mlp_acc:<10.4f} {mlp_prec:<10.4f} {mlp_rec:<10.4f} {mlp_f1:<10.4f}')
+print('-'*70)
 
 melhor_nome = ['KNN', 'Arvore Decisao', 'Rede Neural'][np.argmax([knn_acc, dt_acc, mlp_acc])]
 print(f'\nMelhor modelo: {melhor_nome} (Acurácia: {max(knn_acc, dt_acc, mlp_acc):.4f})')
@@ -358,3 +428,4 @@ print(f'\n--- K-MEANS ---')
 print(f'Melhor K: {best_k}')
 print(f'Silhouette Score: {km_sil:.4f}')
 print(f'Davies-Bouldin: {km_db:.4f}')
+print(f'Calinski-Harabasz: {km_ch:.4f}')
