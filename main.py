@@ -23,7 +23,7 @@ colunas = [
     'metodo_contraceptivo'
 ]
 
-df = pd.read_csv('cmc.data',
+df = pd.read_csv('data/cmc.data',
                  names=colunas, header=None)
 
 print('DADOS CRUS (cmc.data)')
@@ -293,7 +293,7 @@ for ax_cm, cm, nome in zip(axes_cms, [cm_knn, cm_dt, cm_mlp],
     ax_cm.grid(False)
 fig_cms.suptitle('Matrizes de Confusao', fontsize=14, fontweight='bold')
 plt.tight_layout()
-fig_cms.savefig('matrizes_confusao.png',
+fig_cms.savefig('output/matrizes_confusao.png',
                 dpi=150, bbox_inches='tight')
 plt.close(fig_cms)
 
@@ -318,7 +318,7 @@ for bars in [bars1, bars2, bars3]:
                  f'{bar.get_height():.3f}', ha='center', va='bottom', fontsize=8)
 
 plt.tight_layout()
-fig.savefig('comparacao_modelos.png',
+fig.savefig('output/comparacao_modelos.png',
             dpi=150, bbox_inches='tight')
 
 # Arvore de decisao
@@ -328,15 +328,15 @@ plot_tree(dt_best, filled=True, feature_names=feature_names,
           class_names=['Nenhum', 'Longo', 'Curto'],
           rounded=True, fontsize=9)
 plt.title('Arvore de Decisao - Estrutura', fontsize=14, fontweight='bold')
-plt.savefig('arvore_decisao.png',
+plt.savefig('output/arvore_decisao.png',
             dpi=150, bbox_inches='tight')
 plt.close()
 
 plt.show()
 print('\nGRAFICOS SALVOS EM:')
-print('  - comparacao_modelos.png')
-print('  - matrizes_confusao.png')
-print('  - arvore_decisao.png')
+print('  - output/comparacao_modelos.png')
+print('  - output/matrizes_confusao.png')
+print('  - output/arvore_decisao.png')
 
 # ============================================================
 # 7. RESUMO FINAL
