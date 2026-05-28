@@ -1,0 +1,283 @@
+================================================================================
+RELATORIO - ANALISE DE METODOS CONTRACEPTIVOS (CMC Dataset)
+================================================================================
+
+1. SOBRE O DATASET
+================================================================================
+
+Fonte: UCI Machine Learning Repository - Contraceptive Method Choice
+Amostras: 1473
+Features: 9 (7 categoricas, 2 numericas)
+Classe alvo: metodo_contraceptivo (3 classes)
+  - 1 (Nenhum): 629 amostras
+  - 2 (Longo prazo): 333 amostras
+  - 3 (Curto prazo): 511 amostras
+
+Features:
+  - idade_esposa (numerica: 16-49 anos)
+  - educacao_esposa (categorica: 1-4)
+  - educacao_marido (categorica: 1-4)
+  - num_filhos (numerica: 0-16)
+  - religiao (categorica: 0=Nao, 1=Sim)
+  - trabalhando (categorica: 0=Nao, 1=Sim)
+  - ocupacao_marido (categorica: 1-4)
+  - nivel_vida (categorica: 1-4)
+  - exposicao_midia (categorica: 0=Nao, 1=Sim)
+
+
+2. PRE-PROCESSAMENTO
+================================================================================
+
+O pre-processamento esta no arquivo: preprocessamento.py
+
+2.1 One-Hot Encoding
+As features categoricas (educacao_esposa, educacao_marido, religiao,
+trabalhando, ocupacao_marido, nivel_vida, exposicao_midia) foram convertidas
+com one-hot encoding em vez de label encoding. Isso porque nao ha garantia de
+equidistancia entre os niveis ordinais. Ex: a diferenca entre educacao 1->2
+pode nao ser igual a 3->4.
+
+Apos one-hot, as 7 features categoricas originais se transformaram em 22
+colunas binarias (0 ou 1). Total final: 24 features (2 numericas + 22 binarias).
+
+2.2 Padronizacao (StandardScaler)
+As colunas numericas (idade_esposa, num_filhos) foram padronizadas com
+StandardScaler (media=0, desvio=1). Isso evita que features com escalas
+maiores (idade: 16-49) dominem modelos baseados em distancia.
+
+2.3 Resultado
+Shape final: (1473, 25) — 24 features + 1 target
+Sem valores faltantes no dataset original.
+
+
+3. MODELOS SUPERVISIONADOS
+================================================================================
+
+3.1 KNN - K Nearest Neighbors
+================================================================================
+
+Hiperparametros testados e justificativas:
+
+  n_neighbors: [3, 5, 7, 9, 11, 15, 21, 31, 41]
+    Controla o equilibrio vies-variancia. K pequeno = baixo vies,
+    alta variancia (overfitting). K grande = alto vies (underfitting).
+    Testamos de 3 ate 41 para encontrar o ponto otimo.
+
+  weights: ['uniform', 'distance']
+    - uniform: todos os vizinhos votam igual. Simples, mas sensivel a ruido.
+    - distance: vizinhos mais proximos tem mais peso. Util quando a densidade
+      local varia.
+
+  metric: ['minkowski'] com p: [1, 2]
+    - p=1: distancia Manhattan (L1) — mais robusta a outliers
+    - p=2: distancia Euclidiana (L2) — padrao, sensivel a magnitudes
+    Minkowski generaliza ambas as metricas.
+
+  algorithm: ['auto', 'kd_tree']
+    kd_tree e eficiente para dados de baixa dimensao (<30 dimensoes).
+    Nossos dados tem 24 features apos one-hot.
+
+  leaf_size: [20, 30, 50]
+    Controla o tamanho das folhas da arvore KD. Valores menores =
+    arvore mais precisa, porem mais lenta.
+
+Melhores hiperparametros encontrados:
+  algorithm='kd_tree', leaf_size=30, metric='minkowski', n_neighbors=31,
+  p=2 (euclidiana), weights='uniform'
+
+Acuracia: 0.5498 | Precisao: 0.5461 | Recall: 0.5498 | F1: 0.5476
+
+Mudanca importante: foi aplicado StandardScaler APENAS nas colunas numericas
+(idade_esposa, num_filhos), mantendo as colunas one-hot inalteradas (0 ou 1).
+Sem scaling, as features numericas dominavam a distancia. Com scaling total
+(incluindo one-hot), as colunas binarias perdiam interpretabilidade.
+
+Ganho em relacao ao original: 0.5249 -> 0.5498 (+2.49 pontos percentuais)
+
+
+3.2 Arvore de Decisao
+================================================================================
+
+Hiperparametros testados e justificativas:
+
+  criterion: ['gini', 'entropy']
+    - gini: indice Gini (padrao), levemente mais rapido
+    - entropy: ganho de informacao. Na pratica, resultados similares.
+
+  max_depth: [3, 5, 7, 10, 15, 20, None]
+    Controla a profundidade maxima. None = cresce ate folhas puras.
+    Valores baixos (3-7) previnem overfitting.
+
+  min_samples_split: [2, 5, 10, 20, 30]
+    Minimo de amostras para dividir um no. Maior = arvore mais simples.
+    Dataset pequeno (1031 treino), entao testamos de 2 a 30.
+
+  min_samples_leaf: [1, 2, 4, 8, 12]
+    Minimo de amostras por folha. Valores >1 suavizam a arvore e
+    melhoram a generalizacao.
+
+  max_features: [None, 'sqrt', 'log2']
+    - None: todas as features consideradas em cada divisao
+    - sqrt ou log2: subamostragem aleatoria de features, util para
+      evitar overfitting
+
+  class_weight: [None, 'balanced']
+    balanced ajusta pesos inversamente proporcionais a frequencia das
+    classes. Testado porque o dataset e desbalanceado (classe 2 tem
+    metade das amostras da classe 1).
+
+  splitter: ['best', 'random']
+    - best: melhor divisao exaustiva
+    - random: divisao aleatoria (mais rapida, as vezes melhor para
+      generalizacao)
+
+  ccp_alpha: [0.0, 0.001, 0.01]
+    Podagem por complexidade (Cost Complexity Pruning). Valores >0
+    removem subarvores que nao trazem ganho significativo.
+
+Melhores hiperparametros encontrados:
+  ccp_alpha=0.0, class_weight=None, criterion='gini', max_depth=5,
+  max_features=None, min_samples_leaf=2, min_samples_split=20,
+  splitter='best'
+
+Acuracia: 0.5905 | Precisao: 0.5879 | Recall: 0.5905 | F1: 0.5858
+
+A profundidade 5 indica que o dataset tem um limite natural de complexidade.
+Arvores mais profundas overfitam as 1031 amostras de treino.
+ccp_alpha=0.0 (sem poda) e class_weight=None mostram que classes
+desbalanceadas neste dataset nao se beneficiam de pesos ajustados.
+
+Este e o melhor modelo entre os tres testados.
+
+
+3.3 Rede Neural Artificial - MLP
+================================================================================
+
+Hiperparametros testados e justificativas:
+
+  hidden_layer_sizes: [(50,), (100,), (50,25), (100,50),
+                       (100,50,25), (150,100,50)]
+    Arquiteturas de 1 a 3 camadas. De 50 ate 150 neuronios por camada.
+    Para dataset pequeno (1031 treino), redes muito grandes overfitam.
+
+  activation: ['relu', 'tanh']
+    - relu: nao satura para valores positivos, evita vanishing gradient
+    - tanh: centrada em zero, boa para dados normalizados mas satura
+      para |x|>2
+
+  solver: ['adam', 'sgd']
+    - adam: otimizacao adaptativa, converge mais rapido, menos sensivel
+      a learning rate
+    - sgd: classico, precisa de mais tuning
+
+  alpha: [0.0001, 0.001, 0.01]
+    Regularizacao L2. Valores maiores = maior penalidade em pesos
+    grandes = modelo mais simples.
+
+  learning_rate: ['constant', 'adaptive']
+    - constant: taxa fixa
+    - adaptive: reduz a taxa quando a perda de validacao estagna
+
+  learning_rate_init: [0.001, 0.01]
+    Taxa de aprendizado inicial. 0.001 e o padrao (conservador),
+    0.01 e mais agressivo.
+
+  max_iter: [500] com early_stopping=True
+    Para cedo se a perda de validacao nao melhorar por 10 epocas,
+    evitando overfitting.
+
+Pre-processamento especifico: Diferente do KNN, o MLP usa StandardScaler
+em TODAS as features (nao apenas as numericas). A rede neural usa gradiente
+descendente e pesos inicializados aleatoriamente — features em escalas
+diferentes criam superficies de erro distorcidas que dificultam a convergencia.
+
+Melhores hiperparametros encontrados:
+  activation='relu', alpha=0.0001, hidden_layer_sizes=(150,100,50),
+  learning_rate='constant', learning_rate_init=0.01, max_iter=500,
+  solver='adam'
+
+Acuracia: 0.5475 | Precisao: 0.5427 | Recall: 0.5475 | F1: 0.5444
+
+Arquitetura profunda (3 camadas) com relu e adam foi a melhor. Alpha baixo
+(0.0001) indica que pouca regularizacao L2 e necessaria — o early stopping
+ja controla o overfitting.
+
+Ganho em relacao ao original: 0.5452 -> 0.5475 (+0.23 pontos percentuais)
+
+
+4. MODELO NAO SUPERVISIONADO - K-MEANS
+================================================================================
+
+O K-Means foi aplicado apos padronizacao completa (StandardScaler em todas
+as features), pois o algoritmo e baseado em distancia euclidiana.
+
+  n_init=10: 10 inicializacoes diferentes para evitar otimos locais
+  K variando de 2 a 10: baseado no numero de classes alvo (3)
+
+Metricas de avaliacao:
+  - Silhouette Score: mede coesao interna vs separacao entre clusters
+    (quanto maior, melhor)
+  - Davies-Bouldin Index: razao entre distancias intra-cluster e
+    inter-cluster (quanto menor, melhor)
+
+Resultados:
+  Melhor K: 7
+  Silhouette Score: 0.1745
+  Davies-Bouldin Index: 1.9708
+
+Os scores baixos indicam que os clusters naturais dos dados nao se alinham
+bem com as classes reais de metodos contraceptivos. Isso faz sentido pois
+a escolha contraceptiva depende de fatores culturais e pessoais nao
+capturados nas 9 features disponiveis.
+
+
+5. COMPARATIVO FINAL
+================================================================================
+
+Modelo          Acuracia   Precisao   Recall     F1         Melhores Hiperparametros
+--------------------------------------------------------------------------------
+KNN             0.5498     0.5461     0.5498     0.5476     kd_tree, 31 vizinhos, euclidiana
+Arvore Decisao  0.5905     0.5879     0.5905     0.5858     depth=5, min_samples_leaf=2, split=20
+Rede Neural     0.5475     0.5427     0.5475     0.5444     (150,100,50), relu, adam, alpha=0.0001
+
+Melhor modelo geral: Arvore de Decisao (59.05% de acuracia)
+
+Ganhos obtidos com a otimizacao:
+  - KNN:  0.5249 -> 0.5498  (+2.49 pp)
+  - MLP:  0.5452 -> 0.5475  (+0.23 pp)
+  - DT:   0.5905 -> 0.5905  (igual, ja estava no teto)
+
+
+6. POR QUE OS SCORES SAO RELATIVAMENTE BAIXOS (~55-59%)?
+================================================================================
+
+O dataset CMC (Contraceptive Method Choice) tem sobreposicao natural entre
+as classes. Metodos contraceptivos dependem de fatores culturais, religiosos,
+socioeconomicos e preferencias pessoais que nao sao capturados nas 9 features
+disponiveis.
+
+A acuracia maxima reportada na literatura para este dataset com algoritmos
+classicos fica entre 55% e 62%. O resultado de 59.05% da Arvore de Decisao
+esta, portanto, proximo do teto esperado.
+
+Para superar essa barreira, seriam necessarios:
+  - Features adicionais (renda familiar, acesso a saude, regiao geografica)
+  - Modelos mais complexos (Random Forest, XGBoost, redes neurais profundas
+    com regularizacao mais sofisticada)
+  - Feature engineering (interacoes entre features, polinomios)
+
+
+7. ARQUIVOS GERADOS
+================================================================================
+
+  - relatorio.txt         (este arquivo)
+  - analise.py            (codigo principal com os modelos)
+  - preprocessamento.py   (codigo de pre-processamento)
+  - cmc_preprocessado.csv (dados pre-processados)
+  - comparacao_modelos.png (grafico de barras e heatmap)
+  - matrizes_confusao.png  (matrizes de confusao dos 3 modelos)
+  - arvore_decisao.png     (visualizacao da arvore de decisao)
+
+================================================================================
+FIM DO RELATORIO
+================================================================================
