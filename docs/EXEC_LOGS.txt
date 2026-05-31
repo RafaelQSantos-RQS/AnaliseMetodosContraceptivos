@@ -1,0 +1,230 @@
+user@debian:~/src/AnaliseMetodosContraceptivos$ uv run main.py
+DADOS CRUS (cmc.data)
+Shape: (1473, 10)
+
+Primeiras 5 linhas:
+   idade_esposa  educacao_esposa  educacao_marido  ...  nivel_vida  exposicao_midia  metodo_contracept
+ivo
+0            24                2                3  ...           3                0                   
+  1
+1            45                1                3  ...           4                0                   
+  1
+2            43                2                3  ...           4                0                   
+  1
+3            42                3                2  ...           3                0                   
+  1
+4            36                3                3  ...           2                0                   
+  1
+
+[5 rows x 10 columns]
+
+Tipos:
+idade_esposa            int64
+educacao_esposa         int64
+educacao_marido         int64
+num_filhos              int64
+religiao                int64
+trabalhando             int64
+ocupacao_marido         int64
+nivel_vida              int64
+exposicao_midia         int64
+metodo_contraceptivo    int64
+dtype: object
+
+Valores faltantes:
+idade_esposa            0
+educacao_esposa         0
+educacao_marido         0
+num_filhos              0
+religiao                0
+trabalhando             0
+ocupacao_marido         0
+nivel_vida              0
+exposicao_midia         0
+metodo_contraceptivo    0
+dtype: int64
+
+============================================================
+ANALISE EXPLORATORIA DOS DADOS
+============================================================
+
+--- Distribuicao da Classe Alvo ---
+  1 (Nenhum): 629 amostras (42.7%)
+  2 (Longo prazo): 333 amostras (22.6%)
+  3 (Curto prazo): 511 amostras (34.7%)
+
+--- Estatisticas das Features Numericas ---
+       idade_esposa   num_filhos
+count   1473.000000  1473.000000
+mean      32.538357     3.261371
+std        8.227245     2.358549
+min       16.000000     0.000000
+25%       26.000000     1.000000
+50%       32.000000     3.000000
+75%       39.000000     4.000000
+max       49.000000    16.000000
+
+--- Correlacao com a Classe Alvo ---
+  idade_esposa: -0.1630
+  num_filhos: 0.0828
+
+============================================================
+KNN - K NEAREST NEIGHBORS
+============================================================
+Melhores hiperparametros: {'algorithm': 'kd_tree', 'leaf_size': 20, 'metric': 'minkowski', 'n_neighbor
+s': 31, 'p': 2, 'weights': 'uniform'}
+CV Score (media): 0.5373  |  Teste: 0.5475  (diferenca: +0.0102)
+Acurácia: 0.5475
+Precisão (weighted): 0.5465
+Recall (weighted): 0.5475
+F1-score (weighted): 0.5466
+
+Classification Report:
+              precision    recall  f1-score   support
+
+           1       0.63      0.62      0.63       189
+           2       0.41      0.38      0.39       100
+           3       0.53      0.57      0.55       153
+
+    accuracy                           0.55       442
+   macro avg       0.52      0.52      0.52       442
+weighted avg       0.55      0.55      0.55       442
+
+============================================================
+ARVORE DE DECISAO
+============================================================
+Melhores hiperparametros: {'ccp_alpha': 0.0, 'class_weight': None, 'criterion': 'gini', 'max_depth': 5
+, 'max_features': None, 'min_samples_leaf': 2, 'min_samples_split': 20, 'splitter': 'best'}
+CV Score (media): 0.5451  |  Teste: 0.5905  (diferenca: +0.0454)
+Acurácia: 0.5905
+Precisão (weighted): 0.5879
+Recall (weighted): 0.5905
+F1-score (weighted): 0.5858
+
+Classification Report:
+              precision    recall  f1-score   support
+
+           1       0.69      0.69      0.69       189
+           2       0.49      0.36      0.41       100
+           3       0.53      0.62      0.57       153
+
+    accuracy                           0.59       442
+   macro avg       0.57      0.56      0.56       442
+weighted avg       0.59      0.59      0.59       442
+
+
+--- Feature Importance (Arvore de Decisao) ---
+  num_filhos: 0.3859
+  idade_esposa: 0.3631
+  educacao_esposa_4: 0.1773
+  educacao_marido_3: 0.0297
+  exposicao_midia_0: 0.0226
+  nivel_vida_4: 0.0166
+  ocupacao_marido_4: 0.0048
+  educacao_esposa_1: 0.0000
+  educacao_esposa_2: 0.0000
+  educacao_esposa_3: 0.0000
+  ... +14 features com menor importancia
+============================================================
+REDE NEURAL ARTIFICIAL - MLP
+============================================================
+Melhores hiperparametros: {'activation': 'relu', 'alpha': 0.0001, 'hidden_layer_sizes': (150, 100, 50)
+, 'learning_rate': 'constant', 'learning_rate_init': 0.01, 'max_iter': 500, 'solver': 'adam'}
+CV Score (media): 0.5160  |  Teste: 0.5475  (diferenca: +0.0315)
+Acurácia: 0.5475
+Precisão (weighted): 0.5427
+Recall (weighted): 0.5475
+F1-score (weighted): 0.5444
+
+Classification Report:
+              precision    recall  f1-score   support
+
+           1       0.63      0.65      0.64       189
+           2       0.41      0.35      0.38       100
+           3       0.52      0.55      0.53       153
+
+    accuracy                           0.55       442
+   macro avg       0.52      0.52      0.52       442
+weighted avg       0.54      0.55      0.54       442
+
+============================================================
+K-MEANS (NAO SUPERVISIONADO)
+============================================================
+Melhor K (silhouette): 7
+Silhouette Score: 0.1745
+Davies-Bouldin Index: 1.9708
+Calinski-Harabasz Index: 156.3525
+
+Distribuicao dos clusters:
+  Cluster 0: 44 amostras (3.0%)
+  Cluster 1: 452 amostras (30.7%)
+  Cluster 2: 291 amostras (19.8%)
+  Cluster 3: 133 amostras (9.0%)
+  Cluster 4: 201 amostras (13.6%)
+  Cluster 5: 257 amostras (17.4%)
+  Cluster 6: 95 amostras (6.4%)
+
+Cruzamento clusters x classes reais:
+Classe Real    1    2    3
+Cluster                   
+0             31   10    3
+1            145  155  152
+2            123   51  117
+3             68   14   51
+4             65   75   61
+5            134   19  104
+6             63    9   23
+
+--- Perfil medio dos clusters ---
+         idade_esposa  num_filhos
+cluster                          
+0           37.613636    4.454545
+1           33.090708    3.000000
+2           29.718213    3.147766
+3           31.917293    3.819549
+4           35.338308    2.781095
+5           31.035019    3.396887
+6           35.210526    4.168421
+
+  Cluster 0: maioria Nenhum (70%), idade media 37.6 anos, 4.5 filhos
+  Cluster 1: maioria Longo prazo (34%), idade media 33.1 anos, 3.0 filhos
+  Cluster 2: maioria Nenhum (42%), idade media 29.7 anos, 3.1 filhos
+  Cluster 3: maioria Nenhum (51%), idade media 31.9 anos, 3.8 filhos
+  Cluster 4: maioria Longo prazo (37%), idade media 35.3 anos, 2.8 filhos
+  Cluster 5: maioria Nenhum (52%), idade media 31.0 anos, 3.4 filhos
+  Cluster 6: maioria Nenhum (66%), idade media 35.2 anos, 4.2 filhos
+
+============================================================
+SALVANDO MODELOS...
+============================================================
+Modelos salvos em output/ (formato .pkl)
+
+============================================================
+GERANDO GRAFICOS...
+============================================================
+
+GRAFICOS SALVOS EM:
+  - output/comparacao_modelos.png
+  - output/matrizes_confusao.png
+  - output/arvore_decisao.png
+
+============================================================
+RESUMO FINAL
+============================================================
+
+Modelo               CV Médio   Acurácia   Precisão   Recall     F1        
+----------------------------------------------------------------------
+KNN                  0.5373     0.5475     0.5465     0.5475     0.5466    
+Arvore Decisao       0.5451     0.5905     0.5879     0.5905     0.5858    
+Rede Neural          0.5160     0.5475     0.5427     0.5475     0.5444    
+----------------------------------------------------------------------
+
+Melhor modelo: Arvore Decisao (Acurácia: 0.5905)
+
+--- K-MEANS ---
+Melhor K: 7
+Silhouette Score: 0.1745
+Davies-Bouldin: 1.9708
+Calinski-Harabasz: 156.3525
+user@debian:~/src/AnaliseMetodosContraceptivos$ 
+
